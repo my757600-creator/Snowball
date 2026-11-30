@@ -76,6 +76,12 @@ textarea.inp{font-size:15px;min-height:80px;resize:vertical}
 .subchk.on{border-color:var(--purple);background:#e7e4ff;color:var(--purple)}
 .subchk small{background:#fff;border-radius:8px;padding:0 6px;color:var(--muted)}
 .subchk input{accent-color:var(--purple)}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(28,22,70,.6);display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.shitem{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:2px dashed #d2deea}
+.shitem .t{font-size:18px}
+.shitem .m{font-size:14px;color:var(--muted)}
+.shitem details{font-size:14px;color:var(--muted)}
 /* ===== Game ===== */
 #hGame,#sGame{display:none;padding:0}
 #hGame.on,#sGame.on{display:block}
@@ -179,6 +185,11 @@ table.rank td.l{text-align:left}
           <button class="btn sm white" onclick="renameSubject()">이름 변경</button>
           <button class="btn sm red" onclick="delSubject()">과목 삭제</button>
         </div>
+        <div class="row sharebar" style="gap:6px">
+          <button class="btn sm green" onclick="openShared()">🌐 공유 문제집</button>
+          <button class="btn sm yellow" onclick="shareSubject()">📤 이 과목 공유하기</button>
+          <span class="hint" id="shareHint" style="flex:1"></span>
+        </div>
         <h3 style="margin:0">📂 이 과목에 문제 올리기 <span class="tag" id="qCount">0문제</span></h3>
         <div class="drop" id="dropZone" onclick="$('#qFile').click()">
           엑셀(.xlsx) · CSV · TXT 파일을 끌어다 놓거나 클릭해서 선택하세요
@@ -225,6 +236,17 @@ table.rank td.l{text-align:left}
 </section>
 
 <!-- 선생님: 대기실 -->
+<div id="shModal" class="modal" onclick="if(event.target===this)closeShared()">
+  <div class="card wide" style="max-height:90vh;display:flex;flex-direction:column;gap:10px">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">🌐 공유 문제집 <span class="tag" id="shCount"></span></h2>
+      <button class="btn sm white" onclick="closeShared()">닫기 ✕</button>
+    </div>
+    <p class="hint" style="margin:0">강사들이 올린 문제집이에요. [가져오기]를 누르면 내 과목 목록에 추가돼요. 같은 문제집을 다시 가져오면 최신 내용으로 바뀌어요.</p>
+    <input class="inp" id="shSearch" placeholder="🔍 과목·작성자 검색 (예: 엔트리, 스크래치)" style="font-size:17px;padding:8px 12px" oninput="renderShared()">
+    <div id="shList" class="qlist" style="max-height:none;flex:1;overflow:auto"></div>
+  </div>
+</div>
 <section class="screen center" id="hLobby">
   <div class="card wide" style="margin:auto">
     <div class="split">
@@ -368,6 +390,8 @@ table.rank td.l{text-align:left}
 <script>
 /* ★★★ 선생님 비밀번호 – 여기서 바꾸세요 ★★★ */
 const TEACHER_PASSWORD='7777';
+/* ★★★ 공유 문제집 서버 주소 (구글 앱스스크립트 웹 앱 URL) ★★★ */
+const SHARE_API_URL='';
 
 /* =========================================================
    공통 유틸
@@ -865,7 +889,69 @@ function teacherLogin(){
     try{sessionStorage.setItem('snowquiz_t','1');}catch(e){}}
   goHostSetup();
 }
-function goHostSetup(){renderQList();const inRoom=H.peer&&!H.peer.destroyed&&H.phase==='lobby';$('#createBtn').textContent=inRoom?'✔ 적용하고 대기실로':'🏠 방 만들기';show('hSetup');}
+/* ===== 공유 문제집 (구글시트) ===== */
+let SHARED=[];
+function shareReady(){if(SHARE_API_URL)return true;toast('공유 서버 주소(SHARE_API_URL)가 아직 설정되지 않았어요',3000);return false;}
+function myShares(){try{return JSON.parse(lsGet('snowquiz_myshares')||'{}');}catch(e){return {};}}
+async function openShared(){
+  if(!shareReady())return;
+  $('#shModal').classList.add('on');$('#shList').innerHTML='<div class="qitem">불러오는 중… ⛄</div>';$('#shCount').textContent='';
+  try{
+    const r=await fetch(SHARE_API_URL+'?action=list&t='+Date.now());const d=await r.json();
+    if(!d.ok)throw new Error(d.error||'오류');
+    SHARED=d.sets||[];renderShared();
+  }catch(e){$('#shList').innerHTML='<div class="qitem" style="color:#ef4b5b">공유 문제집을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</div>';}
+}
+function closeShared(){$('#shModal').classList.remove('on');}
+function renderShared(){
+  const kw=$('#shSearch').value.trim().toLowerCase(),mine=myShares();
+  const list=SHARED.filter(x=>!kw||(x.name+' '+x.author).toLowerCase().includes(kw));
+  $('#shCount').textContent=list.length+'개';
+  $('#shList').innerHTML=list.length?list.map(x=>{
+    const have=SETS.some(s=>s.sharedId===x.id);
+    return `<div class="shitem"><div style="flex:1;min-width:0">
+      <div class="t">${esc(x.name)} <span class="tag">${x.count}문제</span></div>
+      <div class="m">✍ ${esc(x.author)} · ${esc(x.date)}</div>
+      <details><summary>문제 미리보기</summary>${x.qs.slice(0,30).map((q,i)=>`${i+1}. ${esc(q.q)} <b style="color:#22b45a">✔ ${esc(q.a)}</b>`).join('<br>')}${x.qs.length>30?'<br>…':''}</details>
+    </div>
+    <div class="col" style="gap:6px">
+      <button class="btn sm ${have?'white':''}" onclick="importShared('${x.id}')">${have?'🔄 다시 가져오기':'⬇ 가져오기'}</button>
+      ${mine[x.id]?`<button class="btn sm red" onclick="deleteShared('${x.id}')">내 공유 삭제</button>`:''}
+    </div></div>`;}).join(''):'<div class="qitem" style="color:#9aa6b4">아직 공유된 문제집이 없어요. 첫 번째로 공유해 보세요! 📤</div>';
+}
+function importShared(id){
+  const x=SHARED.find(s=>s.id===id);if(!x)return;
+  let set=SETS.find(s=>s.sharedId===id);
+  if(!set){set={id:'sh'+id,name:(x.name+' ('+x.author+')').slice(0,30),qs:[],sharedId:id};SETS.push(set);}
+  set.qs=JSON.parse(JSON.stringify(x.qs));
+  if(!PLAY.includes(set.id))PLAY.push(set.id);
+  setCur(set.id);persist();renderQList();renderShared();
+  toast(`✅ '${set.name}' ${set.qs.length}문제를 가져왔어요 (이번 게임 과목에도 체크됨)`,3200);
+}
+async function shareSubject(){
+  if(!shareReady())return;
+  const c=curSet();if(!c||!c.qs.length){toast('공유할 문제가 없어요');return;}
+  const author=(prompt('작성자 이름(또는 소속)을 입력하세요. 다른 강사들에게 보여요.',lsGet('snowquiz_author')||'')||'').trim().slice(0,20);if(!author)return;
+  const name=(prompt('공유할 과목 이름',c.name.replace(/ \(.*\)$/,''))||'').trim().slice(0,30);if(!name)return;
+  if(!confirm(`'${name}' ${c.qs.length}문제를 모든 강사에게 공유할까요?\n(학생 개인정보가 들어간 문제는 올리지 마세요)`))return;
+  lsSet('snowquiz_author',author);$('#shareHint').textContent='공유 중…';
+  try{
+    const r=await fetch(SHARE_API_URL,{method:'POST',body:JSON.stringify({action:'share',name,author,qs:c.qs})});
+    const d=await r.json();if(!d.ok)throw new Error(d.error||'오류');
+    const m=myShares();m[d.id]=d.key;lsSet('snowquiz_myshares',JSON.stringify(m));
+    $('#shareHint').textContent='';toast(`📤 '${name}' ${d.count}문제를 공유했어요! 다른 강사들의 [🌐 공유 문제집]에 바로 보여요.`,3500);
+  }catch(e){$('#shareHint').textContent='';toast('공유하지 못했어요: '+e.message,3500);}
+}
+async function deleteShared(id){
+  const m=myShares();if(!m[id])return;
+  if(!confirm('내가 공유한 이 문제집을 공유 목록에서 지울까요? (이미 가져간 강사의 문제는 남아 있어요)'))return;
+  try{
+    const r=await fetch(SHARE_API_URL,{method:'POST',body:JSON.stringify({action:'delete',id,key:m[id]})});
+    const d=await r.json();if(!d.ok)throw new Error(d.error||'오류');
+    delete m[id];lsSet('snowquiz_myshares',JSON.stringify(m));SHARED=SHARED.filter(x=>x.id!==id);renderShared();toast('삭제했어요');
+  }catch(e){toast('삭제하지 못했어요: '+e.message,3000);}
+}
+function goHostSetup(){$('#shareHint').textContent=SHARE_API_URL?'':'(공유 서버 준비 중)';renderQList();const inRoom=H.peer&&!H.peer.destroyed&&H.phase==='lobby';$('#createBtn').textContent=inRoom?'✔ 적용하고 대기실로':'🏠 방 만들기';show('hSetup');}
 
 /* =========================================================
    선생님(호스트) – 게임 서버
