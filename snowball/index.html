@@ -121,6 +121,12 @@ canvas.world{position:absolute;inset:0;width:100%;height:100%;display:block;touc
 .opt.dim{opacity:.35}
 .opt.right{outline:6px solid #ffe14d}
 .qfb{text-align:center;font-size:26px;height:40px;margin-top:12px}
+.qex{display:none;margin-top:6px;border:3px solid var(--ink);border-radius:14px;padding:12px 14px;font-size:clamp(16px,3.2vw,20px);line-height:1.5;background:#fff8dc;word-break:keep-all;position:relative}
+.qex.on{display:block;animation:pop .25s}
+.qex.ok{background:#e9fbef}.qex.no{background:#fff1e0}
+.qex .t{font-size:15px;color:var(--muted);margin-bottom:2px}
+.qex .nx{display:block;margin:10px 0 0 auto;border:3px solid var(--ink);border-radius:12px;background:var(--purple);color:#fff;font-size:18px;padding:8px 16px;box-shadow:0 3px 0 var(--ink);font-family:inherit}
+.qitem .ex{color:#b8860b}
 .qfb.ok{color:var(--green)}.qfb.no{color:var(--red)}
 .xbtn{position:absolute;right:-12px;top:-14px;width:46px;height:46px;border-radius:50%;border:3px solid var(--ink);background:var(--yellow);font-size:22px;box-shadow:0 3px 0 var(--ink)}
 /* host game */
@@ -202,12 +208,12 @@ table.rank td.l{text-align:left}
           <button class="btn sm white" onclick="resetDefaultQs()">기본 과목 복원</button>
           <button class="btn sm red" onclick="clearQs()">문제 비우기</button>
         </div>
-        <p class="hint" style="margin:0">양식: <b>A열 문제 · B열 정답 · C~E열 오답</b> (오답 1~3개, O/X 문제는 정답 O · 오답 X). 첫 줄 제목은 자동으로 건너뜁니다.<br>💡 엑셀에 <b>시트를 과목별로</b> 만들어 올리면 한 번에 여러 과목이 만들어져요 (시트 이름 = 과목 이름).</p>
+        <p class="hint" style="margin:0">양식: <b>A열 문제 · B열 정답 · C~E열 오답 · F열 해설</b> (오답 1~3개, 빈칸 가능 · 해설은 선택 · O/X 문제는 정답 O · 오답 X). 첫 줄 제목은 자동으로 건너뜁니다.<br>💡 엑셀에 <b>시트를 과목별로</b> 만들어 올리면 한 번에 여러 과목이 만들어져요 (시트 이름 = 과목 이름).</p>
         <div class="qlist" id="qList"></div>
         <details>
           <summary style="cursor:pointer;font-size:16px">✏️ 직접 입력해서 추가하기</summary>
-          <p class="hint">한 줄에 한 문제: <b>문제 | 정답 | 오답 | 오답 | 오답</b></p>
-          <textarea class="inp" id="qText" placeholder="물이 얼면 무엇이 될까요? | 얼음 | 수증기 | 구름 | 바람"></textarea>
+          <p class="hint">한 줄에 한 문제: <b>문제 | 정답 | 오답 | 오답 | 오답 | 해설: 설명</b> (해설은 선택)</p>
+          <textarea class="inp" id="qText" placeholder="물이 얼면 무엇이 될까요? | 얼음 | 수증기 | 구름 | 바람 | 해설: 물은 0℃ 아래에서 얼어요"></textarea>
           <button class="btn sm" style="margin-top:8px" onclick="addFromText()">추가</button>
         </details>
       </div>
@@ -364,6 +370,7 @@ table.rank td.l{text-align:left}
       <div class="qtext" id="qText2">문제를 불러오는 중…</div>
       <div class="opts" id="qOpts"></div>
       <div class="qfb" id="qFb"></div>
+      <div class="qex" id="qEx"></div>
     </div>
   </div>
 </section>
@@ -754,6 +761,8 @@ const BUILTIN=[
   Q('겨울잠을 자는 동물은?','개구리','참새','고양이','강아지'),
   Q('크리스마스는 몇 월 며칠일까요?','12월 25일','12월 31일','1월 1일','11월 11일')]}
 ];
+const EXPL={"엔트리에서 블록으로 움직이게 하는 캐릭터·사물을 무엇이라고 할까요?": "엔트리에서는 캐릭터·글상자·배경 같은 것을 모두 '오브젝트'라고 불러요. 스크래치에서는 '스프라이트'라고 해요.", "엔트리의 대표 기본 캐릭터 이름은?": "새 작품을 만들면 처음에 나오는 캐릭터가 '엔트리봇'이에요.", "엔트리에서 만든 프로그램을 실행하는 버튼은?": "실행 화면 아래 [시작하기] 버튼을 누르면 '시작하기 버튼을 클릭했을 때' 블록부터 실행돼요.", "\"~번 반복하기\" 블록이 들어 있는 블록 꾸러미는?": "반복·기다리기·만일 같은 '순서를 정하는' 블록은 모두 [흐름] 꾸러미에 있어요.", "\"만일 ~이라면\" 블록이 들어 있는 블록 꾸러미는?": "조건에 따라 다르게 실행하는 블록도 [흐름] 꾸러미에 있어요. 조건 안에 넣는 참/거짓 블록은 [판단]에 있어요.", "\"~을(를) 말하기\" 블록이 들어 있는 블록 꾸러미는?": "말하기, 모양 바꾸기, 크기 바꾸기처럼 보이는 모습을 바꾸는 블록은 [생김새]에 있어요.", "오브젝트의 생김새를 바꾸거나 그릴 수 있는 탭은?": "[모양] 탭에서 모양을 추가하거나 그림판으로 직접 그릴 수 있어요.", "변수·신호·리스트를 만드는 탭은?": "[속성] 탭에서 변수, 신호, 리스트, 함수를 만들어요.", "다른 오브젝트에게 \"지금 시작해!\"라고 알려 주는 기능은?": "'신호 보내기'를 하면, 그 신호를 받았을 때 실행되는 블록이 움직여요.", "엔트리 실행 화면의 한가운데 좌표 (x, y)는?": "화면 정가운데가 x=0, y=0이에요. 오른쪽으로 가면 x가, 위로 가면 y가 커져요.", "엔트리 실행 화면에서 x좌표의 범위는?": "엔트리 화면 가로는 왼쪽 -240부터 오른쪽 240까지예요. 세로(y)는 -135 ~ 135예요.", "참·거짓을 확인하는 블록이 모여 있는 꾸러미는?": "'~에 닿았는가?', '~키를 눌렀는가?' 같은 참/거짓 블록은 [판단] 꾸러미에 있어요.", "오브젝트가 지나간 자리에 선을 그리는 블록 꾸러미는?": "[붓] 꾸러미의 '그리기 시작하기' 블록을 쓰면 오브젝트가 움직이는 대로 선이 그려져요.", "점수처럼 바뀌는 값을 저장해 두는 것은?": "'변수'는 값을 담아 두는 상자예요. 점수, 목숨, 시간처럼 바뀌는 값을 저장해요.", "게임의 시작 화면, 게임 화면처럼 화면 전체를 나눌 때 쓰는 기능은?": "'장면'을 나누면 시작 화면 → 게임 화면 → 끝 화면처럼 바꿀 수 있어요.", "스크래치를 만든 곳은?": "스크래치는 미국 MIT 미디어랩의 '평생 유치원' 팀이 만들었어요.", "스크래치를 처음 열면 나오는 기본 캐릭터는?": "주황색 고양이 '스크래치 캣'이 기본 스프라이트예요.", "스크래치에서 캐릭터를 부르는 이름은?": "스크래치에서는 캐릭터를 '스프라이트'라고 불러요. 엔트리의 '오브젝트'와 같아요.", "스크래치 프로그램을 시작할 때 누르는 깃발의 색은?": "초록 깃발을 누르면 '초록 깃발을 클릭했을 때' 블록이 실행되고, 빨간 버튼은 멈춤이에요.", "스크래치 무대 뒤에 깔리는 그림을 무엇이라고 할까요?": "무대 뒤 그림은 '배경'이에요. 오른쪽 아래 무대 영역에서 고를 수 있어요.", "스프라이트의 생김새를 바꾸는 탭은?": "[모양] 탭에서 모양을 고르거나 직접 그릴 수 있어요.", "계속해서 끝없이 반복하는 블록은?": "'무한 반복하기'는 멈춤을 누르기 전까지 계속 반복해요. 게임의 움직임에 자주 써요.", "스크래치 무대의 x좌표 범위는?": "스크래치 무대 가로는 -240 ~ 240이에요. 엔트리와 가로 범위가 같아요.", "스크래치 무대의 y좌표 범위는?": "스크래치 무대 세로는 -180 ~ 180이에요. 엔트리(-135 ~ 135)보다 세로가 더 길어요.", "다른 스프라이트에게 메시지를 보내는 블록은?": "'방송하기'로 메시지를 보내면 '~을(를) 받았을 때' 블록이 실행돼요. 엔트리의 '신호 보내기'와 같아요.", "\"~라고 말하기\" 블록이 있는 카테고리는?": "말하기·생각하기·모양 바꾸기는 보라색 [형태] 카테고리에 있어요.", "\"만약 ~라면\" 블록이 있는 카테고리는?": "반복과 조건 블록은 주황색 [제어] 카테고리에 있어요.", "\"마우스 포인터에 닿았는가?\" 블록이 있는 카테고리는?": "닿았는지, 키를 눌렀는지 확인하는 블록은 하늘색 [감지] 카테고리에 있어요.", "펜으로 그림을 그리는 블록을 쓰려면?": "왼쪽 아래 [확장 기능 추가하기]에서 '펜'을 추가해야 펜 블록이 나와요.", "\"10만큼 움직이기\" 블록이 있는 카테고리는?": "움직이기, 돌기, 이동하기는 파란색 [동작] 카테고리에 있어요.", "AI는 무엇의 줄임말일까요?": "AI는 Artificial Intelligence(인공지능)의 줄임말이에요.", "컴퓨터가 데이터를 보고 스스로 규칙을 배우는 것은?": "머신러닝은 사람이 규칙을 하나하나 알려 주지 않아도, 데이터를 보고 스스로 규칙을 찾는 방법이에요.", "사진을 보고 고양이인지 강아지인지 구분하는 기술은?": "사진을 보고 무엇인지 나누는 것을 '이미지 분류'라고 해요. 티처블 머신으로 직접 해 볼 수 있어요.", "사람이 말한 소리를 글자로 바꾸는 기술은?": "말소리를 알아듣고 글자로 바꾸는 것이 '음성 인식'이에요. 스마트폰 음성 입력이 예시예요.", "글자를 사람 목소리로 읽어 주는 기술은?": "글자를 목소리로 읽어 주는 것은 '음성 합성(TTS)'이에요. 내비게이션 안내 목소리가 예시예요.", "AI를 학습시킬 때 꼭 필요한 것은?": "AI는 데이터를 보고 배워요. 데이터가 많고 골고루 있을수록 더 잘 배워요.", "데이터에 \"고양이\", \"강아지\"처럼 정답 이름표를 붙이는 일은?": "데이터에 정답 이름표(라벨)를 붙이는 일을 '라벨링'이라고 해요.", "학습 데이터가 한쪽으로 치우쳐 AI가 불공평해지는 문제는?": "데이터가 한쪽으로 치우치면 AI도 치우친 판단을 해요. 이것을 '편향'이라고 해요.", "AI로 만든 진짜 같은 가짜 영상이나 사진을 무엇이라고 할까요?": "딥페이크는 AI로 얼굴이나 목소리를 진짜처럼 바꾼 것이에요. 다른 사람 얼굴로 만들면 범죄가 될 수 있어요.", "사람 뇌의 신경 구조를 흉내 낸 AI 모델은?": "인공신경망은 뇌의 신경세포(뉴런)가 연결된 모습을 흉내 낸 AI 모델이에요.", "1997년 체스 세계 챔피언을 이긴 IBM의 컴퓨터는?": "IBM의 '딥블루'가 1997년 체스 챔피언 카스파로프를 이겼어요.", "2016년 이세돌 9단과 바둑 대결을 한 AI는?": "구글 딥마인드의 '알파고'가 2016년 이세돌 9단과 대결해 4승 1패를 했어요.", "AI가 알려 준 답은 항상 정확하다.": "AI도 틀릴 수 있어요. 중요한 정보는 꼭 다른 자료와 비교해서 확인해야 해요.", "자율주행 자동차가 주변을 알아보는 데 쓰는 것은?": "카메라, 라이다, 레이더 같은 센서로 주변의 차·사람·신호를 알아봐요.", "티처블 머신으로 쉽게 만들 수 있는 것은?": "티처블 머신은 사진·소리·자세를 학습시켜 머신러닝 모델을 쉽게 만드는 구글 사이트예요.", "비밀번호는 친한 친구에게는 알려 줘도 괜찮다.": "비밀번호는 친한 친구에게도 알려 주면 안 돼요. 내 계정은 나만 지킬 수 있어요.", "가장 안전한 비밀번호 만들기 방법은?": "영문·숫자·특수문자를 섞어 길게 만들면 다른 사람이 알아내기 어려워요. 생일이나 이름은 쉽게 들켜요.", "친구 사진을 허락 없이 SNS에 올려도 된다.": "친구 사진은 꼭 허락을 받고 올려야 해요. 허락 없이 올리면 초상권 침해가 될 수 있어요.", "글·그림·음악을 만든 사람이 가지는 권리는?": "창작한 사람이 자기 작품에 대해 가지는 권리가 '저작권'이에요. 쓸 때는 출처를 밝히고 허락을 받아요.", "내 얼굴이 허락 없이 사용되지 않을 권리는?": "내 얼굴과 모습을 함부로 찍히거나 쓰이지 않을 권리가 '초상권'이에요.", "사실이 아닌데 진짜처럼 퍼지는 뉴스는?": "가짜 뉴스는 사실이 아닌데 뉴스처럼 꾸며 퍼지는 정보예요. 출처를 꼭 확인해요.", "온라인에서 다른 사람을 놀리거나 괴롭히는 것은?": "온라인에서 욕설, 따돌림, 놀림을 하는 것은 '사이버 폭력'이에요. 화면 너머에도 사람이 있어요.", "다음 중 개인정보가 아닌 것은?": "개인정보는 나를 알아볼 수 있는 정보예요. 좋아하는 색깔만으로는 누군지 알 수 없어요.", "출처를 모르는 이상한 링크를 받았을 때는?": "모르는 링크는 개인정보를 훔치는 피싱일 수 있어요. 누르지 말고 어른께 알려요.", "여러 자료를 비교해 정보가 사실인지 확인하는 것은?": "팩트체크는 여러 믿을 만한 자료를 비교해 정보가 사실인지 확인하는 거예요.", "저작물을 어떤 조건으로 써도 되는지 표시한 라이선스는?": "CCL(크리에이티브 커먼즈 라이선스)은 '출처 표시', '상업적 이용 금지'처럼 사용 조건을 표시해요.", "스마트폰 과의존을 막는 좋은 방법은?": "사용 시간을 정해 두고 지키면 스마트폰에 끌려다니지 않을 수 있어요.", "원하지 않는데 계속 오는 광고성 메일이나 문자는?": "원하지 않는 광고 메일·문자를 '스팸'이라고 해요. 열지 말고 차단해요.", "컴퓨터 바이러스를 찾아서 막아 주는 프로그램은?": "백신 프로그램이 바이러스와 악성코드를 찾아 막아 줘요. 항상 최신으로 업데이트해요.", "인터넷에 한 번 올린 글은 언제든 완전히 지울 수 있다.": "한 번 올린 글은 누군가 저장하거나 퍼 가면 완전히 지우기 어려워요(디지털 발자국). 올리기 전에 생각해요.", "컴퓨터의 두뇌 역할을 하는 부품은?": "CPU(중앙처리장치)가 계산하고 명령을 처리하는 컴퓨터의 두뇌예요.", "1바이트(Byte)는 몇 비트(bit)일까요?": "비트(0 또는 1) 8개가 모이면 1바이트예요. 영어 글자 하나가 1바이트예요.", "다음 중 입력 장치가 아닌 것은?": "모니터는 화면을 보여 주는 출력 장치예요. 키보드·마우스·마이크는 입력 장치예요.", "다음 중 출력 장치는?": "프린터는 결과를 종이로 내보내는 출력 장치예요.", "컴퓨터가 정보를 나타낼 때 쓰는 두 숫자는?": "컴퓨터는 전기가 흐름(1)과 안 흐름(0) 두 가지로 모든 정보를 나타내요. 이것을 2진수라고 해요.", "2진수 101을 10진수로 바꾸면?": "101 = 4×1 + 2×0 + 1×1 = 5예요. 2진수는 오른쪽부터 1, 2, 4, 8… 자리예요.", "프로그램의 오류(버그)를 찾아 고치는 일은?": "버그를 찾아 고치는 일을 '디버깅'이라고 해요. 벌레(bug)를 잡는다는 뜻이에요.", "문제를 해결하는 방법을 순서대로 정리한 것은?": "알고리즘은 문제를 해결하는 순서예요. 라면 끓이는 순서도 알고리즘이에요.", "전원이 꺼지면 내용이 지워지는 기억 장치는?": "RAM은 작업 중인 내용을 잠깐 기억하는 곳이라 전원이 꺼지면 지워져요.", "윈도우, 안드로이드, iOS처럼 컴퓨터를 움직이는 기본 프로그램은?": "운영체제(OS)는 컴퓨터와 스마트폰을 움직이는 기본 프로그램이에요.", "냉장고·전등 같은 사물을 인터넷에 연결하는 기술은?": "사물인터넷(IoT)은 사물에 센서와 인터넷을 연결해 서로 정보를 주고받게 하는 기술이에요.", "1KB(킬로바이트)는 몇 바이트일까요?": "컴퓨터는 2진수를 쓰기 때문에 1KB = 2의 10제곱 = 1024바이트예요.", "인터넷 웹 페이지를 볼 때 쓰는 프로그램은?": "크롬, 엣지, 사파리 같은 웹 브라우저로 웹 페이지를 봐요.", "현실 화면 위에 가상의 그림이나 정보를 겹쳐 보여 주는 기술은?": "증강현실(AR)은 현실 위에 가상 그림을 겹쳐 보여 줘요. 가상현실(VR)은 완전히 가상 세계로 들어가요.", "같은 일을 하는 코드를 묶어 이름을 붙여 다시 쓰는 것은?": "함수는 자주 쓰는 코드를 묶어 이름을 붙인 거예요. 이름만 부르면 여러 번 쓸 수 있어요.", "마이크로비트 앞면 LED는 모두 몇 개일까요?": "가로 5개 × 세로 5개 = 25개 LED로 글자와 그림을 보여 줘요.", "마이크로비트 앞면에 있는 두 버튼의 이름은?": "왼쪽이 A 버튼, 오른쪽이 B 버튼이에요. 둘을 함께 누르는 'A+B'도 쓸 수 있어요.", "마이크로비트를 블록으로 코딩하는 대표 사이트는?": "마이크로소프트 메이크코드(makecode.microbit.org)에서 블록으로 코딩해요.", "마이크로비트를 흔들었는지 알아내는 센서는?": "가속도 센서가 움직임과 기울기를 알아내서 '흔들림'을 감지해요.", "마이크로비트로 방향(북쪽)을 알아낼 때 쓰는 센서는?": "나침반(지자기) 센서가 지구의 자기장을 이용해 방향을 알려 줘요.", "마이크로비트끼리 무선으로 신호를 주고받는 기능은?": "'라디오' 기능으로 같은 그룹 번호의 마이크로비트끼리 숫자나 글자를 주고받아요.", "마이크로비트를 처음 만든 영국 방송사는?": "영국 BBC가 학생들의 코딩 교육을 위해 마이크로비트를 만들었어요.", "만든 프로그램을 마이크로비트에 넣을 때 옮기는 파일은?": "메이크코드에서 다운로드하면 .hex 파일이 생기고, 이 파일을 마이크로비트에 옮겨요.", "전원이 켜질 때 딱 한 번 실행되는 블록은?": "'시작하면 실행'은 처음 한 번만, '무한반복 실행'은 계속 반복해서 실행돼요.", "마이크로비트에는 온도를 잴 수 있는 기능이 있다.": "마이크로비트 안의 칩이 온도를 잴 수 있어요. [입력] 꾸러미의 '온도' 블록을 써요.", "마이크로비트 V2에 새로 생긴 부품은?": "V2에는 마이크와 스피커가 생겨서 소리를 듣고 낼 수 있어요.", "물이 얼면 무엇이 될까요?": "물은 0℃ 아래로 내려가면 얼어서 고체인 얼음이 돼요.", "펭귄이 주로 사는 곳은?": "펭귄은 대부분 남반구에 살고, 남극에 많아요. 북극에는 펭귄이 없어요.", "눈 결정은 보통 몇 각형일까요?": "물 분자가 얼 때 육각형으로 붙기 때문에 눈 결정은 육각형이에요.", "눈사람을 만들려면 눈덩이를 어떻게 해야 할까요?": "작은 눈덩이를 굴리면 눈이 붙으면서 점점 커져요.", "겨울에도 잎이 푸른 나무는?": "소나무는 늘푸른나무(상록수)라 겨울에도 잎이 초록색이에요.", "동지에 먹는 대표 음식은?": "동지에는 팥죽을 먹어요. 붉은 팥이 나쁜 기운을 쫓는다고 믿었어요.", "물이 얼기 시작하는 온도는?": "물은 0℃에서 얼기 시작해요. 100℃에서는 끓어요.", "북극에 사는 하얀 곰은?": "북극곰은 하얀 털과 두꺼운 지방으로 추운 북극에서 살아요.", "겨울잠을 자는 동물은?": "개구리는 추운 겨울에 땅속에서 겨울잠을 자요. 곰, 다람쥐도 겨울잠을 자요.", "크리스마스는 몇 월 며칠일까요?": "크리스마스는 12월 25일이에요."};
+BUILTIN.forEach(st=>st.qs.forEach(q=>{if(EXPL[q.q])q.e=EXPL[q.q];}));
 const clone=o=>JSON.parse(JSON.stringify(o));
 let SETS=null,CUR=null,QS=[],GAME_QS=[],PLAY=[];
 try{SETS=JSON.parse(lsGet('snowquiz_sets')||'null');}catch(e){}
@@ -764,6 +773,7 @@ if(!Array.isArray(SETS)||!SETS.length){
 try{PLAY=JSON.parse(lsGet('snowquiz_play')||'[]');}catch(e){PLAY=[];}
 function curSet(){return SETS.find(x=>x.id===CUR)||SETS[0];}
 function setCur(id){CUR=id;const c=curSet();CUR=c?c.id:null;QS=c?c.qs:[];lsSet('snowquiz_cur',CUR||'');}
+SETS.forEach(st=>st.qs.forEach(q=>{if(!q.e&&EXPL[q.q])q.e=EXPL[q.q];}));
 setCur(lsGet('snowquiz_cur')||(SETS[0]&&SETS[0].id));
 PLAY=PLAY.filter(id=>SETS.some(x=>x.id===id));if(!PLAY.length&&CUR)PLAY=[CUR];
 function persist(){lsSet('snowquiz_sets',JSON.stringify(SETS));lsSet('snowquiz_play',JSON.stringify(PLAY));}
@@ -796,7 +806,7 @@ function buildGameQs(){
 function renderQList(){
   renderSubjects();
   $('#qCount').textContent=QS.length+'문제';
-  $('#qList').innerHTML=QS.length?QS.map((q,i)=>`<div class="qitem"><span class="num">${i+1}.</span><div class="body">${esc(q.q)}<br><span class="ans">✔ ${esc(q.a)}</span> <span class="wr">✘ ${q.w.map(esc).join(' · ')}</span></div><button onclick="delQ(${i})" title="삭제">✕</button></div>`).join(''):'<div class="qitem" style="color:#9aa6b4">이 과목에 문제가 없어요. 파일을 업로드하거나 직접 입력하세요. (과목마다 10~20문제 추천)</div>';
+  $('#qList').innerHTML=QS.length?QS.map((q,i)=>`<div class="qitem"><span class="num">${i+1}.</span><div class="body">${esc(q.q)}<br><span class="ans">✔ ${esc(q.a)}</span> <span class="wr">✘ ${q.w.map(esc).join(' · ')}</span>${q.e?`<br><span class="ex">💡 ${esc(q.e)}</span>`:''}</div><button onclick="delQ(${i})" title="삭제">✕</button></div>`).join(''):'<div class="qitem" style="color:#9aa6b4">이 과목에 문제가 없어요. 파일을 업로드하거나 직접 입력하세요. (과목마다 10~20문제 추천)</div>';
 }
 function delQ(i){QS.splice(i,1);saveQs();}
 function clearQs(){if(confirm(`'${curSet().name}' 과목의 문제를 모두 지울까요?`)){QS=[];saveQs();}}
@@ -811,10 +821,13 @@ function rowsToQs(rows){
     r=(r||[]).map(v=>v==null?'':String(v).trim());
     if(!r.some(v=>v))return;
     if(idx===0&&/문제|question/i.test(r[0])&&/정답|answer/i.test(r[1]||''))return;
-    const q=r[0],a=r[1],w=r.slice(2).filter(v=>v&&v!==a).slice(0,3);
+    let e='';const ei=r.findIndex((v,i)=>i>=2&&/^(해설|설명)\s*[:：]/.test(v));
+    if(ei>=0){e=r[ei].replace(/^(해설|설명)\s*[:：]\s*/,'');r=r.slice(0,ei);}
+    else if(r.length>5&&r[5]){e=r[5];r=r.slice(0,5);}
+    const q=r[0],a=r[1],w=r.slice(2,5).filter(v=>v&&v!==a).slice(0,3);
     if(!q||!a){skip++;return;}
     if(!w.length){if(/^[oO○]$/.test(a))w.push('X');else if(/^[xX×]$/.test(a))w.push('O');else{skip++;return;}}
-    out.push({q,a,w});
+    const it={q,a,w};if(e)it.e=e.slice(0,300);out.push(it);
   });
   return {out,skip};
 }
@@ -871,7 +884,7 @@ function addFromText(){
   QS=QS.concat(out);saveQs();$('#qText').value='';toast(`${out.length}문제 추가!`+(skip?` (${skip}줄 제외)`:''));
 }
 function downloadTemplate(){
-  const lines=[['문제','정답','오답1','오답2','오답3'],['물이 얼면 무엇이 될까요?','얼음','수증기','구름','소금'],['1바이트는 몇 비트일까요?','8','2','4','16'],['비밀번호는 친구와 공유해도 괜찮다.','X','O','','']];
+  const lines=[['문제','정답','오답1','오답2','오답3','해설'],['물이 얼면 무엇이 될까요?','얼음','수증기','구름','소금','물은 0℃ 아래에서 얼어 고체인 얼음이 돼요.'],['1바이트는 몇 비트일까요?','8','2','4','16','비트 8개가 모이면 1바이트예요.'],['비밀번호는 친구와 공유해도 괜찮다.','X','O','','','비밀번호는 친한 친구에게도 알려 주면 안 돼요.']];
   const csv='﻿'+lines.map(r=>r.map(v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v).join(',')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='눈싸움퀴즈_문제양식.csv';a.click();
 }
@@ -1091,19 +1104,19 @@ function pickQ(p){
 }
 function sendQuestion(p){
   if(!GAME_QS.length)return;
-  if(!p.cur){const it=pickQ(p);const o=shuffle([it.a,...it.w]);p.cur={q:it.q,o,ans:o.indexOf(it.a)};}
+  if(!p.cur){const it=pickQ(p);const o=shuffle([it.a,...it.w]);p.cur={q:it.q,o,ans:o.indexOf(it.a),e:it.e||''};}
   send(p,{t:'q',q:p.cur.q,o:p.cur.o,thaw:p.thaw,frozen:p.frozen});
 }
 function handleAnswer(p,i){
   if(!p.cur)return;
-  const ok=(+i)===p.cur.ans,ans=p.cur.ans,wasFrozen=p.frozen;p.cur=null;
+  const ok=(+i)===p.cur.ans,ans=p.cur.ans,ex=p.cur.e||'',wasFrozen=p.frozen;p.cur=null;
   let gain=0,thawed=false;
   if(ok){
     p.correct++;p.score+=100;
     if(p.frozen){p.thaw--;if(p.thaw<=0){p.frozen=false;p.hp=H.set.hp;p.inv=now()+3000;thawed=true;addFeed(`🔥 ${p.name} 녹아서 부활!`);}}
     else{gain=H.set.ball;p.balls+=gain;}
   }else p.wrong++;
-  send(p,{t:'r',ok,ans,gain,thaw:p.thaw,frozen:p.frozen,thawed,wasFrozen});sendMe(p);
+  send(p,{t:'r',ok,ans,gain,thaw:p.thaw,frozen:p.frozen,thawed,wasFrozen,e:ex});sendMe(p);
 }
 function handleThrow(p,a){
   if(H.phase!=='play'||p.frozen||!isFinite(a))return;
@@ -1333,14 +1346,14 @@ function updateHud(){
 /* 퀴즈 */
 function openQuiz(){
   if(C.quizOpen)return;C.quizOpen=true;$('#quiz').classList.add('on');
-  $('#qText2').textContent='문제를 불러오는 중…';$('#qOpts').innerHTML='';$('#qFb').textContent='';$('#qFb').className='qfb';
+  $('#qText2').textContent='문제를 불러오는 중…';clearTimeout(C.nextT);$('#qEx').className='qex';$('#qEx').innerHTML='';$('#qOpts').innerHTML='';$('#qFb').textContent='';$('#qFb').className='qfb';
   C.conn&&C.conn.open&&C.conn.send({t:'qreq'});
 }
 function closeQuiz(){C.quizOpen=false;$('#quiz').classList.remove('on');updateHud();}
 function showQuestion(d){
   if(!C.quizOpen)return;
   $('#qInfo').textContent=d.frozen?`🧊 녹이기까지 ${d.thaw}문제`:`✔ 정답 ${C.me.correct}개`;
-  $('#qText2').textContent=d.q;$('#qFb').textContent='';$('#qFb').className='qfb';
+  $('#qText2').textContent=d.q;$('#qFb').textContent='';$('#qFb').className='qfb';clearTimeout(C.nextT);$('#qEx').className='qex';$('#qEx').innerHTML='';
   $('#qOpts').innerHTML=d.o.map((o,i)=>`<button class="opt" data-i="${i}">${esc(o)}</button>`).join('');
   $('#qOpts').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
     $('#qOpts').querySelectorAll('.opt').forEach(x=>x.disabled=true);
@@ -1355,7 +1368,14 @@ function showResult(d){
     sfx(d.thawed?'thaw':'ok');fb.className='qfb ok';
     fb.textContent=d.thawed?'🔥 다 녹았어요! 다시 싸우러 가요!':d.wasFrozen?`정답! 녹이기까지 ${d.thaw}문제`:`정답! ❄ 눈덩이 +${d.gain}`;
   }else{sfx('bad');fb.className='qfb no';fb.textContent='아쉬워요! 정답을 확인하세요';}
-  setTimeout(()=>{if(C.quizOpen&&C.conn&&C.conn.open){if(d.thawed){closeQuiz();return;}C.conn.send({t:'qreq'});}},d.ok?900:1800);
+  const go=()=>{clearTimeout(C.nextT);if(C.quizOpen&&C.conn&&C.conn.open){if(d.thawed){closeQuiz();return;}C.conn.send({t:'qreq'});}};
+  const ex=$('#qEx');
+  if(d.e){
+    ex.className='qex on '+(d.ok?'ok':'no');
+    ex.innerHTML=`<div class="t">💡 해설</div><div>${esc(d.e)}</div><button class="nx">${d.thawed?'싸우러 가기 ▶':'다음 문제 ▶'}</button>`;
+    ex.querySelector('.nx').onclick=go;
+    C.nextT=setTimeout(go,Math.min(9000,(d.ok?2500:4000)+d.e.length*45));
+  }else C.nextT=setTimeout(go,d.ok?900:1800);
 }
 function buyShield(){if(C.conn&&C.conn.open)C.conn.send({t:'shield'});}
 /* 입력 */
@@ -1364,6 +1384,7 @@ addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;
   C.keys[e.key.toLowerCase()]=true;
   if(e.key==='q'||e.key==='Q'||e.key==='ㅂ'){C.quizOpen?closeQuiz():openQuiz();}
+  if(C.quizOpen&&(e.key==='Enter'||e.key===' ')){const nx=$('#qEx .nx');if(nx){e.preventDefault();nx.click();}}
   if(C.quizOpen&&/^[1-4]$/.test(e.key)){const b=$('#qOpts').querySelectorAll('.opt')[+e.key-1];if(b&&!b.disabled)b.click();}
   if(e.key==='Escape'&&C.quizOpen)closeQuiz();
   if(e.key==='e'||e.key==='ㄷ')buyShield();

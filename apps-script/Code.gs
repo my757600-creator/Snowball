@@ -65,8 +65,9 @@ function doPost(e) {
       if (!name || !author) return out_({ ok: false, error: '과목 이름과 작성자를 입력해 주세요.' });
       const qs = (Array.isArray(body.qs) ? body.qs : []).slice(0, MAX_Q).map(q => ({
         q: clean_(q && q.q, 200), a: clean_(q && q.a, 60),
-        w: (Array.isArray(q && q.w) ? q.w : []).map(x => clean_(x, 60)).filter(Boolean).slice(0, 3)
-      })).filter(q => q.q && q.a && q.w.length);
+        w: (Array.isArray(q && q.w) ? q.w : []).map(x => clean_(x, 60)).filter(Boolean).slice(0, 3),
+        e: clean_(q && q.e, 300)
+      })).map(q => { if (!q.e) delete q.e; return q; }).filter(q => q.q && q.a && q.w.length);
       if (!qs.length) return out_({ ok: false, error: '올바른 문제가 없어요.' });
       const id = Utilities.getUuid().slice(0, 8), key = Utilities.getUuid();
       sh.appendRow([id, name, author, qs.length, new Date(), true, JSON.stringify(qs), key]);
