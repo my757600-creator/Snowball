@@ -1265,23 +1265,40 @@ function clientJoin(){
   C.code=code;C.name=name;lsSet('snowquiz_me',JSON.stringify({name,char:C.char}));
   sfx('pop');connect();
 }
-function connect(){
-  if(C.joining)return;C.joining=true;
-  $('#jBtn').disabled=true;$('#jBtn').textContent='연결 중…';
+const JOIN_TIMEOUT=25000, JOIN_TRIES=3;
+function connect(attempt){
+  attempt=attempt||1;
+  if(attempt===1){if(C.joining)return;C.joining=true;}
+  const tok=C.tok=(C.tok||0)+1;               // 이전 시도에서 늦게 오는 이벤트 무시
+  const btn=$('#jBtn');btn.disabled=true;
+  btn.textContent=attempt===1?'연결 중…':`다시 연결 중… (${attempt}/${JOIN_TRIES})`;
   try{C.peer&&C.peer.destroy();}catch(e){}
   const peer=new Peer({debug:0});C.peer=peer;
-  const fail=m=>{C.joining=false;$('#jBtn').disabled=false;$('#jBtn').textContent='입장하기!';toast(m,3000);};
-  const to=setTimeout(()=>{if(!C.conn||!C.conn.open){fail('방을 찾을 수 없어요. 코드를 확인하세요.');try{peer.destroy();}catch(e){}}},12000);
+  let done=false;
+  const fail=m=>{C.joining=false;btn.disabled=false;btn.textContent='입장하기!';toast(m,4000);};
+  const retryOr=(m)=>{
+    if(done||tok!==C.tok)return;done=true;clearTimeout(to);
+    try{peer.destroy();}catch(e){}
+    if(attempt<JOIN_TRIES){setTimeout(()=>{if(tok===C.tok)connect(attempt+1);},1500);}
+    else fail(m);
+  };
+  const to=setTimeout(()=>retryOr('방은 있는데 연결이 안 돼요. 와이파이를 확인하거나 다른 기기·크롬으로 다시 시도해 보세요.'),JOIN_TIMEOUT);
   peer.on('open',()=>{
+    if(tok!==C.tok)return;
     const conn=peer.connect(PREFIX+C.code,{reliable:true,serialization:'json'});C.conn=conn;
-    conn.on('open',()=>{clearTimeout(to);C.joining=false;conn.send({t:'join',name:C.name,char:C.char});});
-    conn.on('data',d=>{try{clientMsg(d);}catch(e){console.error(e);}});
-    conn.on('close',lost);conn.on('error',lost);
+    conn.on('open',()=>{if(tok!==C.tok)return;done=true;clearTimeout(to);C.joining=false;conn.send({t:'join',name:C.name,char:C.char});});
+    conn.on('data',d=>{if(tok!==C.tok)return;try{clientMsg(d);}catch(e){console.error(e);}});
+    conn.on('close',()=>{if(tok===C.tok&&done)lost();});
+    conn.on('error',()=>{if(tok!==C.tok)return;if(done)lost();else retryOr('연결 오류가 났어요. 다시 시도해 주세요.');});
   });
-  peer.on('error',e=>{clearTimeout(to);if(e.type==='peer-unavailable')fail('방을 찾을 수 없어요. 코드를 확인하세요.');else if(!C.conn||!C.conn.open)fail('연결 오류('+e.type+'). 다시 시도하세요.');});
+  peer.on('error',e=>{
+    if(tok!==C.tok||done)return;
+    if(e.type==='peer-unavailable')retryOr('방을 찾을 수 없어요. 참가 코드를 확인하세요.');
+    else retryOr('연결 오류('+e.type+'). 와이파이를 확인하고 다시 시도하세요.');
+  });
 }
 function lost(){
-  if(C.kicked)return;
+  if(C.kicked||C.joining)return;
   if(!$('#sJoin').classList.contains('on')){toast('선생님과 연결이 끊겼어요. 다시 연결 중…',3000);setTimeout(()=>{C.joining=false;connect();},1500);}
 }
 function clientMsg(d){
