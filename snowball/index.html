@@ -228,12 +228,13 @@ table.rank td.l{text-align:left}
           <label class="f">정답당 눈덩이<input type="number" id="sBall" value="3" min="1" max="20"></label>
           <label class="f">눈덩이 데미지<input type="number" id="sDmg" value="10" min="1" max="100"></label>
           <label class="f">녹는 데 필요한 정답<input type="number" id="sThaw" value="2" min="1" max="10"></label>
+          <label class="f">오답 감점(점)<input type="number" id="sPen" value="50" min="0" max="300" step="10"></label>
           <label class="f">시작 눈덩이<input type="number" id="sStart" value="2" min="0" max="20"></label>
         </div>
         <div class="hint">
           • 정답 → 눈덩이 충전 · 눈덩이 3개 → 눈 방패(+20)<br>
           • 체력 0 → 꽁꽁 얼음! 문제를 맞혀야 녹아요<br>
-          • 점수: 정답 +100 · 명중 +20 · 얼리기 +100
+          • 점수: 정답 +100 · <b>오답 −감점</b> · 명중 +20 · 얼리기 +100 (점수는 0점 아래로 내려가지 않아요)
         </div>
         <button class="btn big green" id="createBtn" onclick="hostCreate()">🏠 방 만들기</button>
       </div>
@@ -978,7 +979,7 @@ function bgmToggle(btn){bgmOn=!bgmOn;if(bgmOn){try{BGM.play().catch(()=>{});}cat
 const H={peer:null,code:'',players:new Map(),byN:new Map(),nextN:1,phase:'none',endAt:0,set:{},balls:[],ballId:1,loop:null,tick:0,botN:1,feed:[],raf:0};
 function readSettings(){
   const v=(id,d)=>{const n=parseInt($(id).value,10);return isNaN(n)?d:n;};
-  return {time:clamp(v('#sTime',7),1,60),hp:clamp(v('#sHp',100),10,500),ball:clamp(v('#sBall',3),1,20),dmg:clamp(v('#sDmg',10),1,500),thaw:clamp(v('#sThaw',2),1,10),start:clamp(v('#sStart',2),0,20)};
+  return {time:clamp(v('#sTime',7),1,60),hp:clamp(v('#sHp',100),10,500),ball:clamp(v('#sBall',3),1,20),dmg:clamp(v('#sDmg',10),1,500),thaw:clamp(v('#sThaw',2),1,10),start:clamp(v('#sStart',2),0,20),pen:clamp(v('#sPen',50),0,300)};
 }
 function hostCreate(){
   const subName=buildGameQs();
@@ -1110,13 +1111,13 @@ function sendQuestion(p){
 function handleAnswer(p,i){
   if(!p.cur)return;
   const ok=(+i)===p.cur.ans,ans=p.cur.ans,ex=p.cur.e||'',wasFrozen=p.frozen;p.cur=null;
-  let gain=0,thawed=false;
+  let gain=0,thawed=false,lost=0;
   if(ok){
     p.correct++;p.score+=100;
     if(p.frozen){p.thaw--;if(p.thaw<=0){p.frozen=false;p.hp=H.set.hp;p.inv=now()+3000;thawed=true;addFeed(`🔥 ${p.name} 녹아서 부활!`);}}
     else{gain=H.set.ball;p.balls+=gain;}
-  }else p.wrong++;
-  send(p,{t:'r',ok,ans,gain,thaw:p.thaw,frozen:p.frozen,thawed,wasFrozen,e:ex});sendMe(p);
+  }else{p.wrong++;lost=Math.min(p.score,H.set.pen||0);p.score-=lost;}
+  send(p,{t:'r',ok,ans,gain,thaw:p.thaw,frozen:p.frozen,thawed,wasFrozen,e:ex,lost});sendMe(p);
 }
 function handleThrow(p,a){
   if(H.phase!=='play'||p.frozen||!isFinite(a))return;
@@ -1384,7 +1385,7 @@ function showResult(d){
   if(d.ok){
     sfx(d.thawed?'thaw':'ok');fb.className='qfb ok';
     fb.textContent=d.thawed?'🔥 다 녹았어요! 다시 싸우러 가요!':d.wasFrozen?`정답! 녹이기까지 ${d.thaw}문제`:`정답! ❄ 눈덩이 +${d.gain}`;
-  }else{sfx('bad');fb.className='qfb no';fb.textContent='아쉬워요! 정답을 확인하세요';}
+  }else{sfx('bad');fb.className='qfb no';fb.textContent=d.lost?`아쉬워요! 점수 −${d.lost}`:'아쉬워요! 정답을 확인하세요';}
   const go=()=>{clearTimeout(C.nextT);if(C.quizOpen&&C.conn&&C.conn.open){if(d.thawed){closeQuiz();return;}C.conn.send({t:'qreq'});}};
   const ex=$('#qEx');
   if(d.e){
