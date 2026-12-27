@@ -243,6 +243,19 @@ table.rank td.l{text-align:left}
 </section>
 
 <!-- 선생님: 대기실 -->
+<div id="pwModal" class="modal" onclick="if(event.target===this)closePw()">
+  <div class="card" style="width:min(380px,100%)">
+    <h2 style="margin:0 0 10px">👩‍🏫 선생님 비밀번호</h2>
+    <form onsubmit="event.preventDefault();submitPw()" autocomplete="off">
+      <input class="inp" id="pwInput" type="password" inputmode="numeric" autocomplete="new-password" placeholder="비밀번호" style="text-align:center;letter-spacing:6px;font-size:26px">
+      <div id="pwErr" style="color:var(--red);height:22px;margin:6px 0;text-align:center"></div>
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" class="btn sm white" onclick="closePw()">취소</button>
+        <button type="submit" class="btn sm">확인</button>
+      </div>
+    </form>
+  </div>
+</div>
 <div id="shModal" class="modal" onclick="if(event.target===this)closeShared()">
   <div class="card wide" style="max-height:90vh;display:flex;flex-direction:column;gap:10px">
     <div class="row" style="justify-content:space-between">
@@ -898,10 +911,16 @@ function downloadTemplate(){
 })();
 function teacherLogin(){
   let ok=false;try{ok=sessionStorage.getItem('snowquiz_t')==='1';}catch(e){}
-  if(!ok){const pw=prompt('선생님 비밀번호를 입력하세요');if(pw===null)return;
-    if(pw.trim()!==TEACHER_PASSWORD){toast('비밀번호가 틀렸어요. 학생은 [학생으로 참가하기]를 눌러 주세요!',3000);return;}
-    try{sessionStorage.setItem('snowquiz_t','1');}catch(e){}}
-  goHostSetup();
+  if(ok){goHostSetup();return;}
+  $('#pwInput').value='';$('#pwErr').textContent='';$('#pwModal').classList.add('on');
+  setTimeout(()=>$('#pwInput').focus(),50);
+}
+function closePw(){$('#pwModal').classList.remove('on');$('#pwInput').value='';}
+function submitPw(){
+  const pw=$('#pwInput').value.trim();if(!pw)return;
+  if(pw!==TEACHER_PASSWORD){$('#pwErr').textContent='비밀번호가 틀렸어요.';$('#pwInput').value='';$('#pwInput').focus();return;}
+  try{sessionStorage.setItem('snowquiz_t','1');}catch(e){}
+  closePw();goHostSetup();
 }
 /* ===== 공유 문제집 (구글시트) ===== */
 let SHARED=[];
