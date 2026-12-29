@@ -344,6 +344,14 @@ table.rank td.l{text-align:left}
   <div class="card" style="margin:auto;text-align:center">
     <img class="bigme" id="wMe">
     <h2 id="wName" style="margin:6px 0"></h2>
+    <button class="btn sm white" id="renameBtn" onclick="openRename()">✏️ 이름 바꾸기</button>
+    <form id="renameBox" style="display:none;margin-top:8px" onsubmit="event.preventDefault();sendRename()">
+      <div class="row" style="justify-content:center;gap:6px">
+        <input class="inp" id="renameInp" maxlength="10" placeholder="새 이름 (최대 10자)" style="max-width:220px;font-size:20px;padding:8px 12px">
+        <button type="submit" class="btn sm green">바꾸기</button>
+        <button type="button" class="btn sm white" onclick="closeRename()">취소</button>
+      </div>
+    </form>
     <p class="sub" id="wMsg">입장 완료! 선생님이 게임을 시작하면 바로 시작돼요 ⛄</p>
     <div class="lobby-players" id="wPlayers" style="justify-content:center;min-height:0"></div>
     <div class="hint" style="margin-top:14px">🕹 이동: 방향키/WASD 또는 왼쪽 조이스틱<br>❄ 던지기: 던질 곳을 클릭/터치<br>❓ 문제 풀기: 아래 보라색 버튼 (Q키)</div>
@@ -1086,6 +1094,14 @@ function hostMsg(c,d){
   }else if(d.t==='qreq'){if(H.phase==='play')sendQuestion(p);}
   else if(d.t==='ans'){if(H.phase==='play')handleAnswer(p,d.i);}
   else if(d.t==='throw'){handleThrow(p,+d.a);}
+  else if(d.t==='rename'){
+    if(H.phase==='play'){send(p,{t:'info',m:'게임 중에는 이름을 바꿀 수 없어요'});return;}
+    const nn=String(d.name||'').trim().slice(0,10);
+    if(!nn){send(p,{t:'info',m:'이름을 입력하세요'});return;}
+    if(nn===p.name){send(p,{t:'renamed',name:nn});return;}
+    if([...H.players.values()].some(x=>x!==p&&x.name===nn)){send(p,{t:'info',m:'같은 이름이 이미 있어요. 다른 이름을 써 주세요.'});return;}
+    p.name=nn;send(p,{t:'renamed',name:nn});broadcast(rosterMsg());renderLobby();
+  }
   else if(d.t==='shield'){
     if(H.phase!=='play'||p.frozen)return;
     if(p.balls<3){send(p,{t:'info',m:'눈덩이가 3개 필요해요'});return;}
@@ -1274,6 +1290,9 @@ function goJoin(){
   const saved=lsGet('snowquiz_me');if(saved){try{const s=JSON.parse(saved);if(s.name&&!$('#jName').value)$('#jName').value=s.name;C.char=s.char||0;}catch(e){}}
   renderCharGrid();show('sJoin');
 }
+function openRename(){$('#renameBox').style.display='block';$('#renameBtn').style.display='none';$('#renameInp').value=C.name;setTimeout(()=>{$('#renameInp').focus();$('#renameInp').select();},50);}
+function closeRename(){$('#renameBox').style.display='none';$('#renameBtn').style.display='';}
+function sendRename(){const nn=$('#renameInp').value.trim().slice(0,10);if(!nn){toast('이름을 입력하세요');return;}if(!C.conn||!C.conn.open){toast('선생님과 연결되지 않았어요');return;}C.conn.send({t:'rename',name:nn});}
 function renderCharGrid(){
   $('#charGrid').innerHTML=CHARS.map((c,i)=>`<button class="${i===C.char?'sel':''}" onclick="C.char=${i};renderCharGrid()"><img src="${CHAR_IMG[i]}">${c.n}</button>`).join('');
 }
@@ -1360,6 +1379,9 @@ function clientMsg(d){
       if(d.froze){sfx('freeze');toast(`🧊 ${d.by}에게 맞아 꽁꽁 얼었어요! 문제 ${d.thaw}개를 맞히면 녹아요`,3500);}else sfx('hit');
       break;
     case 'info':toast(d.m);break;
+    case 'renamed':
+      C.name=d.name;$('#wName').textContent=C.name;$('#hudName').textContent=C.name;$('#jName').value=C.name;
+      lsSet('snowquiz_me',JSON.stringify({name:C.name,char:C.char}));closeRename();toast('✅ 이름을 "'+C.name+'"(으)로 바꿨어요');break;
     case 'end':
       C.quizOpen=false;$('#quiz').classList.remove('on');
       {const i=d.rank.findIndex(r=>r[0]===C.n),r=d.rank[i];
